@@ -1,0 +1,51 @@
+# Dev / single-host deployment.
+#
+# Master service runs the CMS + sync API + bundled web UI on :8000.
+# Slave service is the local player for this host (optional; uncomment to run).
+#
+# Production Pi install: run `master` on the master Pi, run `slave` on each
+# display Pi (see README.md for host-level install via systemd as the alternative).
+
+services:
+  master:
+    build:
+      context: .
+      dockerfile: master/Dockerfile
+    image: signage-master:latest
+    container_name: signage-master
+    restart: unless-stopped
+    ports:
+      - "8070:8000"
+    volumes:
+      - master-data:/data
+    environment:
+      SIGNAGE_ADMIN_PASSWORD: ${SIGNAGE_ADMIN_PASSWORD:-admin}
+      SIGNAGE_SESSION_SECRET: ${SIGNAGE_SESSION_SECRET:-change-me}
+
+  # Local player on the master Pi. After `master` is up, create a device in the
+  # UI, copy the pairing code, put it in a .env file, and start this service.
+  slave:
+    build:
+      context: .
+      dockerfile: slave/Dockerfile
+    image: signage-slave:latest
+    container_name: signage-slave
+    restart: unless-stopped
+    depends_on: [master]
+    network_mode: host           # reach http://localhost and LAN master
+    volumes:
+      - slave-data:/data
+      # GPU + audio passthrough for mpv on Raspberry Pi:
+      - /dev/dri:/dev/dri
+    devices:
+      - /dev/dri
+    group_add:
+      - video
+    environment:
+      SIGNAGE_MASTER_URL: ${SIGNAGE_MASTER_URL:-http://localhost:8000}
+      SIGNAGE_PAIRING_CODE: ${SIGNAGE_PAIRING_CODE:-}
+    profiles: ["player"]         # only starts with: docker compose --profile player up
+
+volumes:
+  master-data:
+  slave-data:

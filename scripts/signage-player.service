@@ -1,0 +1,16 @@
+[Unit]
+Description=Signage Player (slave agent)
+After=network.target graphical.target
+
+[Service]
+Type=simple
+User=signage
+WorkingDirectory=/opt/signage/slave
+Environment=SIGNAGE_DATA_DIR=/var/lib/signage-player
+EnvironmentFile=-/etc/signage/slave.env
+ExecStart=/opt/signage/slave/.venv/bin/python -m agent.main
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
